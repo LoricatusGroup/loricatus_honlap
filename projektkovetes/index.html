@@ -242,6 +242,9 @@
     // A levél gombja #kod=…-dal nyitja meg az oldalt: kitöltjük, majd a kódot
     // kivesszük a címsorból (ne maradjon az előzményekben, képernyőmegosztáson).
     var m = /(?:^|[#&])kod=([^&]+)/.exec(location.hash);
+    // A levél gombja „Kód másolás és riport megtekintés": a sikeres lekérdezés után
+    // a kódot a vágólapra is tesszük (ahol a böngésző engedi — gomb nélkül nem mindenhol).
+    var levelbol = !!m;
     if (m) {
       try { input.value = normal(decodeURIComponent(m[1])); } catch (e) { /* hibás link */ }
       history.replaceState(null, '', location.pathname + location.search);
@@ -333,7 +336,11 @@
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (b) { return { status: r.status, body: b }; });
       }).then(function (v) {
-        if (v.status === 200 && v.body && v.body.adat) { mutat(v.body.adat, v.body.frissitve, kod); return; }
+        if (v.status === 200 && v.body && v.body.adat) {
+          mutat(v.body.adat, v.body.frissitve, kod);
+          if (levelbol) { levelbol = false; masol(); }
+          return;
+        }
         $('pkRes').classList.remove('on');
         if (v.status === 404) hiba('Ehhez a kódhoz nem találtunk projektet. Kérjük, ellenőrizze a levélben kapott kódot.');
         else if (v.status === 429 && v.body.error === 'zarolva') hiba('Ehhez a projekthez túl sok hibás próbálkozás érkezett. Kérjük, próbálja újra egy óra múlva.');
@@ -351,11 +358,12 @@
     form.addEventListener('submit', function (e) { e.preventDefault(); lekerdez(); });
     input.addEventListener('input', nincsHiba);
 
-    $('pkCode').addEventListener('click', function () {
+    function masol() {
       var kod = $('pkCodeTxt').textContent;
       var kesz = function () { var el = $('pkCode'); el.setAttribute('title', 'Másolva!'); el.style.borderStyle = 'solid'; setTimeout(function () { el.style.borderStyle = ''; el.setAttribute('title', 'Kód másolása'); }, 1400); };
-      if (navigator.clipboard) navigator.clipboard.writeText(kod).then(kesz, function () {});
-    });
+      if (navigator.clipboard && kod) navigator.clipboard.writeText(kod).then(kesz, function () {});
+    }
+    $('pkCode').addEventListener('click', masol);
     $('pkUj').addEventListener('click', function () {
       $('pkRes').classList.remove('on');
       input.value = ''; nincsHiba();
